@@ -1,0 +1,6 @@
+# Tested together on CPython 3.14. These wheel versions require Python 3.12+.
+anyio==4.15.1
+mcp==2.3.0
+numpy==2.5.4
+starlette==1.10.0
+uvicorn==0.54.0

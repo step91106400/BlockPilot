@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.blockpilot.bridge.mixin",
+  "plugin": "dev.blockpilot.bridge.mixin.HanaScopePlugin",
+  "client": ["HanaSelectionMixin", "HanaPlacementMixin", "HanaClickMixin"],
+  "injectors": {"defaultRequire": 1}
+}

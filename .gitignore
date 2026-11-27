@@ -1,0 +1,29 @@
+# Runtime state and per-machine settings (generated on first run)
+runtime/state*.db
+runtime/state*.db-*
+runtime/blockpilot-settings*.json
+
+# Build output
+mod/build/
+/.venv/
+__pycache__/
+*.pyc
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Snapshots of failed planned flights (offline replay)
+runtime/snapshots/
+
+# Private profiles, credentials and diagnostics
+/.codex/
+/.claude/settings.local.json
+.env
+.env.*
+*.log
+*.jsonl
+hs_err_pid*
+crash-reports/
+replay_pid*
+*.dmp
+*.zip
