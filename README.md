@@ -2,6 +2,61 @@
 
 让任意 LLM agent 通过 MCP 驱动你自己的 Minecraft 客户端（MC 26.2 Fabric），用 Litematica 投影 + 打印机完成建造。
 
+**[下载 BlockPilot 最新 Release](https://github.com/step91106400/BlockPilot/releases/latest)**
+
+## 快速安装并接入 Codex（Windows）
+
+### 1. 下载模组和运行时
+
+从同一版 Release 下载以下两个文件。下面的直链对应 **v0.1.0**。
+
+| 下载 | 用途 |
+|---|---|
+| [桥接模组 JAR](https://github.com/step91106400/BlockPilot/releases/download/v0.1.0/blockpilot-bridge-0.1.0.jar) | 放进 Minecraft 客户端实例的 `mods` 文件夹，可直接使用。 |
+| [Source code (zip)](https://github.com/step91106400/BlockPilot/archive/refs/tags/v0.1.0.zip) | 包含 Python 运行时和启动脚本。完整解压到准备长期使用的文件夹。 |
+
+### 2. 安装模组并进入世界
+
+准备 64 位 **Python 3.12 或更高版本**。游戏端已验证的组合是 **Minecraft 26.2 + Fabric Loader 0.20.1**，搭配 Fabric API 0.161.0+26.2、MaLiLib 0.29.6、Litematica 0.28.8 和 Hana Litematica Printer dev452。
+
+在启动器中打开这个实例的游戏目录，记下包含 `mods` 的目录路径。退出游戏，把上面的桥接 JAR 和对应版本的依赖模组放入 `mods`，然后启动该实例并进入单人世界。首次加载桥接模组会生成 `config/blockpilot-bridge.json`。
+
+### 3. 启动运行时
+
+在解压后的文件夹中找到 `start-runtime.cmd`，在它所在的目录打开 PowerShell。运行下面两行，按提示粘贴第 2 步记下的游戏目录路径。
+
+```powershell
+$env:BLOCKPILOT_GAME_DIR = Read-Host '请输入游戏实例目录的完整路径'
+.\start-runtime.cmd
+```
+
+首次启动会创建 `.venv`、联网安装依赖，并把游戏路径保存到 `runtime/blockpilot-settings.json`。看到 `http://127.0.0.1:8765/mcp` 后保持窗口开启。以后直接运行同一个脚本即可。更换游戏实例时，修改配置中的 `game_dir` 后重启运行时。
+
+### 4. 连接 Codex
+
+按使用方式任选一种。
+
+- **Codex 桌面应用**　用 Codex 打开并信任解压后的项目。在项目根目录创建 `.codex` 文件夹，在其中的 `config.toml` 添加以下配置，保存后新开一个项目对话。
+
+  ```toml
+  [mcp_servers.blockpilot]
+  url = "http://127.0.0.1:8765/mcp"
+  ```
+
+- **Codex CLI**　在另一个终端注册本地运行时，然后新开一个 Codex 对话。
+
+  ```powershell
+  codex mcp add blockpilot --url http://127.0.0.1:8765/mcp
+  ```
+
+### 5. 验证连接
+
+在新对话中输入「调用 BlockPilot 的 `get_briefing`，告诉我是否已进入世界」。简报中 `player.in_world` 为 `true`，且 `player.pos` 有坐标，就说明 Codex 已经连上游戏。这一步只读取状态。
+
+如果简报返回 `BRIDGE_NOT_CONFIGURED`，请检查 `game_dir` 指向的实例是否已生成 `config/blockpilot-bridge.json`。若返回 `GAME_NOT_RUNNING`，请确认装有桥接模组的实例正在运行。
+
+## 工作原理
+
 ```
 任意 agent ──MCP(HTTP / stdio)或 REST/CLI──▶ runtime（Python 守护进程：任务、技能、持久化）
                                               │  127.0.0.1:25580 + token
@@ -24,46 +79,22 @@
 | `.mcp.json` | Claude Code 的项目级 MCP 配置 |
 | `start-runtime.cmd` | 启动 runtime 守护进程 |
 
-## 从源码首次启动（Windows）
+## 从源码编译桥接模组（可选）
 
-运行时需要 64 位 Python 3.12 或更高版本（已验证 3.14）。从源码编译桥接模组还需要带 `javac` 的 JDK 25 或更高版本。以下命令在项目根目录的 PowerShell 中执行。如果 Python 安装时只提供了 `python` 命令，可以用它替换示例中的 `py -3`。
+需要自行编译时，准备带 `javac` 的 JDK 25 或更高版本，以及上文列出的 Python 和游戏依赖。先从启动器运行目标实例一次，让启动器下载客户端和依赖，再退出游戏。
 
-1. **选好游戏实例。** 已验证的组合是 Minecraft 26.2、Fabric Loader 0.20.1、Fabric API、MaLiLib、Litematica 和 Hana Litematica Printer dev452。大型投影的分区打印需要这个 Hana 版本。在启动器里启动目标实例一次，确认模组能加载，然后退出游戏。
+在源码根目录打开 PowerShell。`MC_DIR` 指向存有 `libraries` 和 `versions` 的目录，`MC_VERSION` 是 `versions` 下的实例文件夹名，`BLOCKPILOT_GAME_DIR` 指向包含 `mods`、`config` 和 `schematics` 的游戏目录。以下是启用版本隔离的 PCL 示例，请按实际位置修改。使用公共 `.minecraft\mods` 时，将 `BLOCKPILOT_GAME_DIR` 设为 `$env:MC_DIR`。
 
-2. **指定目录。** `MC_DIR` 是启动器存放 `libraries` 和 `versions` 的目录，`MC_VERSION` 是 `versions` 下的实例文件夹名，`BLOCKPILOT_GAME_DIR` 是游戏实际读写 `mods`、`config` 和 `schematics` 的目录。下面是启用版本隔离的 PCL 示例，请按实际位置修改。如果模组在公共的 `.minecraft\mods`，最后一行改为 `$env:BLOCKPILOT_GAME_DIR = $env:MC_DIR`。
+```powershell
+$env:MC_DIR = Join-Path $env:APPDATA '.minecraft'
+$env:MC_VERSION = '26.2-Fabric 0.20.1'
+$env:BLOCKPILOT_GAME_DIR = Join-Path $env:MC_DIR "versions\$env:MC_VERSION"
+py -3 mod/build.py --install-here
+```
 
-   ```powershell
-   $env:MC_DIR = Join-Path $env:APPDATA '.minecraft'
-   $env:MC_VERSION = '26.2-Fabric 0.20.1'
-   $env:BLOCKPILOT_GAME_DIR = Join-Path $env:MC_DIR "versions\$env:MC_VERSION"
-   ```
+如果 Python 安装只提供了 `python` 命令，可以用它替换 `py -3`。如果提示找不到 `javac` 或不支持 `--release 25`，请将 `$env:JDK_BIN` 设为 JDK 25 的 `bin` 目录后重试。安装完成后启动目标实例，进入世界，再按上文第 3 至 5 步启动运行时并接入 Codex。
 
-3. **安装桥接模组并进游戏。** 在上一步的窗口执行以下命令，它只更新选中实例的 `mods`。如果提示找不到 `javac` 或编译器不支持 `--release 25`，将 `$env:JDK_BIN` 设为 JDK 25 的 `bin` 目录后重试。再启动该实例，进入单人存档或服务器。首次启动模组会生成 `config/blockpilot-bridge.json`。
-
-   ```powershell
-   py -3 mod/build.py --install-here
-   ```
-
-4. **启动运行时。** 仍在同一窗口执行以下命令。首次启动会在仓库根目录创建 `.venv`，从 `runtime/requirements.txt` 安装依赖，并把游戏路径保存到 `runtime/blockpilot-settings.json`。看到 MCP 地址后保持窗口开启。下次直接运行同一个脚本即可。已有配置的用户继续使用配置文件里的 `game_dir`，更换实例时修改该字段并重启运行时。
-
-   ```powershell
-   .\start-runtime.cmd
-   ```
-
-5. **用 Codex 验证。** 在另一个窗口用 Codex CLI 注册本地服务，然后新开一个 Codex 对话，输入「调用 BlockPilot 的 `get_briefing`」。已配过相同地址的用户直接验证即可。
-
-   ```powershell
-   codex mcp add blockpilot --url http://127.0.0.1:8765/mcp
-   ```
-
-   只用 Codex 桌面应用时，也可以在本项目的 `.codex/config.toml` 中添加下面两行，然后在 Codex 中打开并信任这个项目。
-
-   ```toml
-   [mcp_servers.blockpilot]
-   url = "http://127.0.0.1:8765/mcp"
-   ```
-
-   返回的 `player.in_world` 为 `true` 且有 `player.pos` 表示已连上游戏。如果只想先验证 MCP，也可以先完成第 2、4、5 步。返回简报且 `player.error` 为 `BRIDGE_NOT_CONFIGURED` 表示 Codex 已连上运行时，请核对简报里的实例路径并完成模组安装。`GAME_NOT_RUNNING` 表示运行时读到了桥接配置，但未找到对应的游戏客户端。
+## 其他 MCP 客户端和 HTTP 接口
 
 使用 Claude Code 时可直接使用仓库中的 `.mcp.json`。仅支持 stdio 的客户端使用仓库内 `.venv\Scripts\python.exe -m blockpilot stdio`，工作目录设为 `runtime`。脚本也可以向 `http://127.0.0.1:8765/api/get_briefing` 发送请求体为 `{}` 的 HTTP POST。
 
